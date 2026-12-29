@@ -1,8 +1,8 @@
 // Flying with others: who is here, what we tell them, and what they tell us. The rooms themselves are in the folder "online".
 import * as THREE from 'three';
 import { V3, clamp } from '../engine/core.js'; import { ORG } from '../world/isle.js'; import { brief } from '../characters/dragon-genes.js'; import { Other, pack, unpack, GROWN } from './other.js'; import { span } from './guide.js';
-// The address of the rooms once they are on the internet, wss://…  While it is empty only the games opened from this computer or this Wi-Fi can go online.
-const HOME = '';
+// The address of the rooms on the internet. Games opened from this computer or this Wi-Fi use the rooms in the local server instead.
+const HOME = 'wss://ollpheist-online.rafael19ferla.workers.dev';
 const $ = q => document.querySelector(q), KEY = 'ollpheist-player', FORMAT = 1, HALL = 'oconnell-', here = location.protocol === 'http:' && /^(localhost|127\.0\.0\.1|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+|[\w-]+\.local)$/.test(location.hostname), SERVER = here ? `ws://${location.host}` : HOME, code = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join(''), clean = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24), HIDDEN = 20e3, IDLE = 300;
 const recall = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } }, esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export class Online {
