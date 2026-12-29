@@ -1,0 +1,20 @@
+// What hangs in the air: seed down, midges, grit and bits of leaf near the ground, ice and droplets higher up, and thin rags of vapour. They stay where they are and
+// he flies through them, so how fast they go by is how fast he is going. One draw, worked out on the graphics card: nothing here costs the processor anything.
+import * as THREE from 'three';
+import { U, NOISE, LIGHT, V3, LITE, lerp, sstep } from '../engine/core.js'; import { PRE } from '../engine/fx.js';
+const BOX = 32, N = LITE ? 420 : 1100, W = LITE ? 14 : 34; // the box of air around him (a whole number of them fits the step the origin moves by), specks, rags of vapour
+export class Motes {
+  constructor(post) {
+    const g = this.g = new THREE.InstancedBufferGeometry(), s = new Float32Array((N + W) * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); for (let i = 0; i < W; i++) s[i * 4 + 3] = 2; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = N + W;
+    const u = this.u = { uK: { value: 0 }, uV: { value: V3() }, uLow: { value: 1 }, uE: { value: V3() }, uF: { value: V3() } };
+    const m = new THREE.ShaderMaterial({ ...PRE, uniforms: { ...U, ...post.u, ...u }, defines: { FRAG: 1 }, vertexShader: NOISE + LIGHT.replace('#ifdef FRAG', '#ifdef NOPE') + `in vec4 aS; uniform vec3 uV,uE,uF; uniform float uK,uLow; uniform vec2 uOPx; out vec2 q; out vec4 vC; out float vZ,vS,vT; void main(){ q=position.xy; vT=aS.w>1.5?1.:0.; float B=${BOX}.,s=fract(aS.w*7.31+aS.x*3.7); vS=fract(aS.x*91.7+aS.y*37.3);
+      /* each keeps its own place in the world; when it falls out of the box behind him it comes in again in front */ vec3 c=uE+uF*B*.36,w=aS.xyz*B+vec3(uWind.x,.12,uWind.y)*uTime*(.4+.5*s)+.5*sin(uTime*vec3(.9,1.3,1.1)*(1.+s)+aS.zxy*40.); vec3 p=mod(w-c,B)-B*.5; float e=length(p)/(B*.5); p+=c; vec3 d=p-uE; float l=length(d);
+      float sp=length(uV),st=min(sp*mix(.0115,.004,vT),7.); vec3 dir=sp>.1?uV/sp:vec3(0,1,0); vec4 a=viewMatrix*vec4(p-dir*st*.5,1.),b=viewMatrix*vec4(p+dir*st*.5,1.); float n=.12; if(a.z>-n&&b.z>-n){ gl_Position=vec4(2,2,2,1); return; } if(a.z>-n) a=mix(a,b,(-n-a.z)/(b.z-a.z)); if(b.z>-n) b=mix(b,a,(-n-b.z)/(a.z-b.z));
+      bool leaf=s>.975&&vT<.5; float r=vT>.5?.8+1.7*vS:leaf?.014+.014*vS:.0035+.006*s*s; float px=l*1.15*uOPx.y,rr=max(r,px*.62); vec2 A=a.xy/-a.z,C=b.xy/-b.z,ax=C-A; float al=length(ax); ax=al>1e-5?ax/al:vec2(1,0); vec4 v=q.x<0.?a:b; v.xy+=(ax*q.x+vec2(-ax.y,ax.x)*q.y)*rr; vZ=-v.z; gl_Position=projectionMatrix*v;
+      /* a long streak spreads its light thin */ float al2=smoothstep(1.,.55,e)*smoothstep(vT>.5?4.:1.2,vT>.5?13.:4.,l)*uK*min(1.,r/rr*1.6); al2*=vT>.5?.050+.03*(1.-uLow):leaf?.75*uLow:mix(.36,.10,smoothstep(.2,5.,st))*(.45+.55*vS); if(vT<.5&&!leaf&&s>mix(.62,1.,uLow)) al2=0.;
+      vec3 li=uSunCol*cloudSh(p.xz)*(.13+.30*pow(sat(dot(normalize(d),uSunDir)),6.))+irr(vec3(0,1,0))*.42; vC=vec4((leaf?mix(vec3(.20,.17,.06),vec3(.10,.15,.04),vS):vec3(.92,.90,.84))*li,al2); if(al2<.004) gl_Position=vec4(2,2,2,1); }`,
+      fragmentShader: NOISE + `in vec2 q; in vec4 vC; in float vZ,vS,vT; uniform sampler2D tDepth; uniform mat4 uP; uniform vec2 uOPx; layout(location=0) out highp vec4 oC; void main(){ float d=textureLod(tDepth,gl_FragCoord.xy*uOPx,0.).r,z=uP[3][2]/(d*2.-1.+uP[2][2]); float f=sat((z-vZ)/(vT>.5?3.:.05)); float r=dot(q,q); if(f<=0.||r>1.) discard; float a=vC.a*f; if(vT>.5){ float n=fbm2(q*vec2(1.3,2.1)+vS*50.); a*=smoothstep(.95,.0,r+(n-.5)*.9)*(1.-r)*(1.-r)*1.5; } else a*=smoothstep(1.,.35,r); oC=vec4(vC.rgb*a,a); }` });
+    const me = this.mesh = new THREE.Mesh(g, m); me.frustumCulled = false; post.precip.add(me);
+  }
+  update(dt, eye, look, fly) { const u = this.u, on = fly.ground ? 0 : sstep(7, 26, fly.v) * (.72 + .28 * sstep(30, 60, fly.v)); u.uK.value = lerp(u.uK.value, on, 1 - Math.exp(-dt * (on ? 1.6 : 4))); u.uV.value.copy(fly.vel); u.uE.value.copy(eye); u.uF.value.copy(look); u.uLow.value = 1 - sstep(60, 420, fly.alt); this.mesh.visible = u.uK.value > .01; }
+}

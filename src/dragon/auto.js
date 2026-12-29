@@ -1,0 +1,15 @@
+// When nobody holds the reins he flies for himself: slow loops round the place where he was left, over roofs and hills, never far away.
+import { clamp, lerp, sstep } from '../engine/core.js'; import { ORG } from '../world/isle.js'; import { land } from './flyer.js';
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, r) => 1 - Math.exp(-dt * r);
+export class Auto {
+  constructor(fly) { this.home = { x: fly.pos.x + ORG.x, z: fly.pos.z + ORG.z }; this.t = 0; this.wy = 0; this.side = Math.random() < .5 ? -1 : 1; this.next(fly); }
+  // the next place to pass over: mostly onward round the loop, now and then across it
+  next(fly) { const a = Math.atan2(fly.pos.x + ORG.x - this.home.x, fly.pos.z + ORG.z - this.home.z) + this.side * (.9 + Math.random() * .9), r = 170 + Math.random() * 330; this.x = this.home.x + Math.sin(a) * r; this.z = this.home.z + Math.cos(a) * r; this.up = 38 + Math.random() ** 1.6 * 110; this.left = 22; if (Math.random() < .22) this.side *= -1; }
+  steer(dt, fly, aim) {
+    this.t += dt; this.left -= dt; const p = fly.pos; if (fly.ground) return { yaw: aim.yaw, pitch: 0, lift: this.t > 1.2 ? 1 : 0, turn: 0 };
+    const dx = this.x - ORG.x - p.x, dz = this.z - ORG.z - p.z, d = Math.hypot(dx, dz); if (d < 85 || this.left < 0) this.next(fly);
+    /* he turns his head slowly, and the rest of him follows */ const e = wrap(Math.atan2(-dx, -dz) - aim.yaw); this.wy = lerp(this.wy, clamp(e * .7, -.32, .32), ease(dt, 1.1)); aim.yaw = wrap(aim.yaw + this.wy * dt);
+    let g = land(p.x, p.z); for (const s of [2, 4, 7]) g = Math.max(g, land(p.x + fly.vel.x * s, p.z + fly.vel.z * s)); const h = g + this.up - p.y; aim.pitch = lerp(aim.pitch, clamp(h / 95, -.30, .38) + .05 * Math.sin(this.t * .37), ease(dt, .9));
+    return { yaw: aim.yaw, pitch: aim.pitch, lift: 0, turn: 0, thrust: h > 22 || Math.sin(this.t * .21) > .25 };
+  }
+}
