@@ -1,7 +1,7 @@
 // Fire. The breath is a chain of burning gas parcels thrown from the mouth; where it lands the ground catches, burns for a while and stays black.
 import * as THREE from 'three';
 import { U, LITE, NOISE, LIGHT, V3, clamp, lerp, sstep } from '../engine/core.js'; import { PRE, K } from '../engine/fx.js'; import { lowH, cellOf } from '../world/world.js'; import { ORG } from '../world/isle.js'; import { land } from './flyer.js'; import { town } from '../world/town.js';
-const R = () => Math.random() * 2 - 1, fl = Math.floor, CH = 64, NC = 16, SIZE = CH * NC, MAXP = 420, MAXF = 1500, GN = 128;
+const R = () => Math.random() * 2 - 1, fl = Math.floor, CH = 64, NC = 16, SIZE = CH * NC, MAXP = LITE ? 560 : 1000, MAXF = 1500, GN = 128;
 // heat to light: dull red, orange, then almost white
 const RAMP = /*glsl*/`vec3 burn(float t){ t=sat(t); return mix(vec3(.9,.075,.004)*t*3.,mix(vec3(9.,2.5,.24),vec3(27.,14.5,4.6),smoothstep(.55,1.,t)),smoothstep(.12,.55,t)); }`;
 const SOFT = `uniform sampler2D tDepth; uniform mat4 uP; uniform vec2 uPx; float behind(){ float d=textureLod(tDepth,gl_FragCoord.xy*uPx,0.).r; return uP[3][2]/(d*2.-1.+uP[2][2]); }`;
