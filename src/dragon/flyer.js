@@ -71,6 +71,11 @@ export class Flyer {
     // each downstroke throws the body up, each upstroke lets it sink
     const lift = Math.sin(this.ph * TAU) * this.amp; this.hv += ((lift * .62 - this.heave) * 60 - this.hv * 9) * dt; this.heave += this.hv * dt;
   }
+  // burnt out of the sky: he turns over and falls, wings trailing, until the ground stops him
+  drop(dt) {
+    this.beat = 0; this.spire = 1e3; if (this.ground && !this.cling) return this.stroll(dt, { yaw: this.yaw }); if (this.cling) { this.cling = this.ground = false; this.walk.on = this.walk.hold = false; const f = heading(this.yaw, 0); this.vel.set(-f.x * 5, 2, -f.z * 5); this.ph = 0; } this.catch = 0; this.nest = this.peel = null; this.jump = 0; this.t += dt; const p = this.pos, v = this.vel, d = Math.exp(-dt * .35); v.set(v.x * d, Math.max(-48, v.y - 13 * dt), v.z * d); p.addScaledVector(v, dt); this.pole(2.3); this.v = v.length(); this.wp = 0; this.wy = lerp(this.wy, 2.4, ease(dt, 1.5)); this.yaw = wrap(this.yaw + this.wy * dt); this.pitch = lerp(this.pitch, -.95, ease(dt, 1.4)); this.roll = lerp(this.roll, .85, ease(dt, 1.6)); this.body = this.pitch; this.aoa = 0; this.tuck = lerp(this.tuck, .45, ease(dt, 2)); this.eff = lerp(this.eff, 0, ease(dt, 4)); this.amp = lerp(this.amp, .12, ease(dt, 4)); this.ph = (this.ph + dt * 1.9) % 1; this.heave = lerp(this.heave, 0, ease(dt, 4)); this.hv = 0;
+    const g = land(p.x, p.z); if (p.y < g + CORE.y) { p.y = g + CORE.y; v.set(0, 0, 0); this.v = this.roll = this.wy = 0; this.pitch = 0; this.ground = true; this.free = false; this.walk.on = false; this.landed = 1; }
+  }
   // on foot: W walks and Shift runs, he turns to where he looks, and only Space puts him back in the air
   stroll(dt, i) {
     const p = this.pos, W = this.walk, land = foot, f = heading(this.yaw, 0), e = wrap(i.yaw - this.yaw); if (!i.brake) this.free = true; if (i.lift > 0) { this.ground = false; this.v = 9; this.jump = 1.5; this.ph = .02; this.vel.copy(heading(this.yaw, .7)).multiplyScalar(9); this.pitch = .55; this.leap = true; W.on = false; return; }
