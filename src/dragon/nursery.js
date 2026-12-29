@@ -16,7 +16,7 @@ export class Nursery {
   wear(genes, age) { const { fly, dr, bones } = this.g; if (!this.him) { fly.rig.bare(dr); this.him = wearDragon({ genes, age }, fly, dr, bones); } else this.him.wear({ genes, age }); this.age = age; this.fit(); }
   fit() { const { fly, fire, voice } = this.g, s = this.him.size; fly.setSize(s, this.him.body.mid.y - CORE.y); fire.k = clamp(s ** .8, .3, 1.15); this.throat = clamp(s ** -.5, .9, 1.9); voice.k = this.throat; }
   save() { if (this.own && this.saved && !this.mode) { this.saved.age = this.age; localStorage.setItem(KEY, JSON.stringify({ ...this.saved, genes: brief(this.saved.genes) })); } }
-  label() { const s = this.saved; $('#own').textContent = this.own ? 'Fly the great dragon' : s ? `Fly ${s.name}, ${s.age >= GROWN ? 'fully grown' : STAGE(s.age).toLowerCase()}` : 'Hatch your own dragon'; }
+  label() { const s = this.saved; $('#own').textContent = this.own ? 'Fly the great dragon' : s ? `Fly ${s.name}, ${s.age >= GROWN ? 'fully grown' : STAGE(s.age).toLowerCase()}` : 'Hatch new'; }
   // the second button on the opening screen
   choose() { if (this.own) { this.great(); this.g.play(); } else if (this.saved) { this.carry(); this.g.play(); } else this.open(); }
   carry() { this.wear(this.saved.genes, this.saved.age); this.own = true; this.label(); this.bar(); }

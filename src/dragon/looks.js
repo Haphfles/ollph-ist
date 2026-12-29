@@ -18,7 +18,7 @@ export class Looks {
   constructor(r, post, ask) {
     this.r = r; this.post = post; const g = v => ({ value: v }); this.k = LOOKS[ask] ? ask : this.other(store.get()); this.fixed = !!LOOKS[ask]; store.set(this.k); const L = this.L; this.now = { amb: L.amb, cloud: L.cloud, floor: L.floor, haze: L.haze, ev: L.ev, fov: L.fov, base: L.base, sun: [...L.sun], film: [...L.film], lens: [...L.lens], lo: [...L.lo], hi: [...L.hi], old: [...L.old] };
     this.cu = { uAt: g(new THREE.Vector2()), uTh: g(.6) }; this.cm = passMat(NOISE + 'uniform vec2 uAt,uWind; uniform float uTh; void main(){ vec2 p=(uAt+vUv*' + W + '.)/1300.+uWind*uTime*.004+vec2(3.1,8.4); p+=.10*(vec2(vq(p*3.1),vq(p*3.1+9.))-.5); float n=fbm2(p)*.93+(vq(p*13.)-.5)*.055+(vq(p*27.)-.5)*.03; oC=vec4(smoothstep(uTh+.055,uTh-.055,n)); }', this.cu); this.crt = RT(S, S, { type: THREE.UnsignedByteType }); U.tCld.value = this.crt.texture; this.n = 0; this.c = new THREE.Vector2();
-    this.oil = null; this.say = () => { };
+    this.show = this.open = 0; this.oil = null; this.say = () => { };
   }
   get L() { return LOOKS[this.k]; }
   // a different one from last time, whichever comes up
@@ -29,10 +29,10 @@ export class Looks {
   next() { this.fixed = true; this.set(KEYS[(KEYS.indexOf(this.k) + 1) % KEYS.length]); }
   update(dt, eye, cv) { // before the picture is drawn: ease from one way of filming to the next, and keep the cloud map under him
     const t = 1 - Math.exp(-dt * 5), N = this.now, L = this.L; for (const k in N) if (Array.isArray(N[k])) N[k] = N[k].map((v, i) => lerp(v, L[k][i], t)); else N[k] = lerp(N[k], L[k], t);
-    U.uSunCol.value.multiply(V3(...N.sun)); U.uHaze.value *= N.haze; U.uShK.value = N.floor; const u = this.post.u; u.uFilm.value.fromArray(N.film); u.uLensK.value.fromArray(N.lens); if (!L.lens[2]) u.uLensK.value.z = 0; else u.uLensK.value.z = L.lens[2]; u.uOld.value.fromArray(N.old); u.uLo.value.fromArray(N.lo); u.uHi.value.fromArray(N.hi); u.uBase.value = N.base; u.uExpo.value = 2 ** N.ev;
+    /* the opening shot is lit like a poster: a harder, warmer sun, deeper shadows, a little less exposure */ const d = sstep(.035, .07, N.floor) /* storm light is dark enough already */, o = this.open = lerp(this.open, this.show, 1 - Math.exp(-dt * 1.2)); U.uSunCol.value.multiply(V3(...N.sun)).multiply(V3(1 + .45 * o, 1 + .22 * o, 1 - .05 * o)); U.uHaze.value *= N.haze; U.uShK.value = N.floor; const u = this.post.u; u.uFilm.value.fromArray(N.film); u.uLensK.value.fromArray(N.lens); if (!L.lens[2]) u.uLensK.value.z = 0; else u.uLensK.value.z = L.lens[2]; u.uOld.value.fromArray(N.old); u.uLo.value.fromArray(N.lo); u.uHi.value.fromArray(N.hi); u.uBase.value = N.base; u.uExpo.value = 2 ** (N.ev - .42 * o * d); u.uFilm.value.x += .10 * o; u.uFilm.value.y += .06 * o; u.uFilm.value.z += .14 * o;
     const q = W / S, x = Math.round((eye.x + ORG.x) / q) * q - W / 2, z = Math.round((eye.z + ORG.z) / q) * q - W / 2; if (this.n++ % 6 === 0 || Math.hypot(x - this.c.x, z - this.c.y) > 600) { this.c.set(x, z); this.cu.uAt.value.set(x, z); this.cu.uTh.value = .655 - .35 * (Math.max(cv, -.05) * .8 + N.cloud); pass(this.r, this.cm, this.crt); } U.uCld.value.set(this.c.x - ORG.x, this.c.y - ORG.z, 1 / W);
   }
-  sky() { for (const c of U.uSH.value) c.multiplyScalar(this.now.amb); } // after the sky has laid out its light for this frame
+  sky() { for (const c of U.uSH.value) c.multiplyScalar(this.now.amb * (1 - .34 * this.open * sstep(.035, .07, this.now.floor))); } // after the sky has laid out its light for this frame
   mood(o) { const n = U.uNight.value, low = 1 - sstep(.05, .42, U.uSunDir.value.y), rain = U.uRain.value, burn = this.post.u.uFire.value; blend(o, 'calm', 1); blend(o, 'noon', sstep(.42, .75, U.uSunDir.value.y) * .5); blend(o, 'gold', low * (1 - n) * .5); blend(o, 'snow', U.uSnow.value * (1 - n)); blend(o, 'night', n); blend(o, 'gather', sstep(.05, .3, U.uCv.value) * (1 - n * .6)); blend(o, 'storm', rain * (1 - n * .25)); blend(o, 'burn', clamp(burn) * .55); }
 }
 // ---- the oil painting, brought over from Godless. Two small passes find which way every shape runs, then three brushes, big to small, go over a soft base.

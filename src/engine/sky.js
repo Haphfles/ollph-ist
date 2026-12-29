@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { U, NOISE, passMat, pass, RT, V3 } from './core.js';
 const W = 2048, H = 1024, STRIPS = 512;
 const SKY = NOISE + /*glsl*/`
-uniform vec3 uS,uM,uSE,uME; uniform vec2 uWind; uniform float uT,uCv,uGS;
+uniform vec3 uS,uM,uSE,uME; uniform vec2 uWind; uniform float uT,uCv,uGS,uDr;
 const float PI=3.14159265,R0=6360.,R1=6420.; const vec3 bR=vec3(5.8,13.5,33.1)*1e-3,bO=vec3(.65,1.88,.085)*1e-3; const float bM=5.5e-3;
 float hg(float c,float g){ float g2=g*g; return (1.-g2)/(4.*PI*pow(1.+g2-2.*g*c,1.5)); }
 float sph(vec3 p,vec3 d,float r){ float b=dot(p,d),c=dot(p,p)-r*r,q=b*b-c; return q<0.?-1.:-b+sqrt(q); }
@@ -27,16 +27,18 @@ void main(){
   for(int i=0;i<NS;i++){ vec3 p=d*t; float e=dens(p,true); if(e>.002){ cd=min(cd,t); float o=0.; float sl=55.; vec3 lp=p,kk=normalize(vec3(kd.x,max(kd.y,.10),kd.z)); for(int j=0;j<5;j++){ lp+=kk*sl; o+=dens(lp,j<2)*sl; sl*=1.75; }
       float ex=e*.011; float beer=exp(-o*.010)+.32*exp(-o*.0026)+.06*exp(-o*.0007); float pw=1.-.65*exp(-e*5.); float a=(p.y-900.)/1500.; vec3 S=(sc*phase+mc*phm)*beer*pw*2.1+mix(ambB,ambT,sat(a*1.5))*.62; float tr=exp(-ex*ds); L+=T*S*(1.-tr); T*=tr; if(T<.02) break; } t+=ds; }
   float haze=exp(-min(cd,t1)/26000.)*smoothstep(.0,.13,d.y); vec3 c=mix(sky,L+sky*T,haze); T=mix(1.,T,smoothstep(.0,.05,d.y));
-  c=mix(hor*.96,c,smoothstep(-.02,.05,d.y)); oC=vec4(min(c,vec3(400.)),T*T*T);
+  c=mix(hor*.96,c,smoothstep(-.02,.05,d.y));
+  if(uDr>0.){ /* a low sun sets the sky alight: amber round it, rose further out, deep violet overhead and behind */ float w=uDr*smoothstep(.30,.12,uS.y)*smoothstep(-.14,-.02,uS.y),up=max(d.y,0.),l=dot(c,vec3(.27,.60,.13)),n=smoothstep(-.25,.95,mu)*smoothstep(.85,.02,up); float f=smoothstep(.0,.55,up); vec3 k=mix(mix(vec3(1.34,.74,.62),vec3(.60,.38,.62),f),mix(vec3(1.62,.78,.30),vec3(1.42,.66,.52),smoothstep(.02,.40,up)),n); c=mix(c,l*k*mix(mix(.80,.34,f),1.05,n),w*.88); }
+  oC=vec4(min(c,vec3(400.)),T*T*T);
 }`;
 export class Sky {
   constructor(renderer, env) {
     this.r = renderer; this.env = env; const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping }, g = v => ({ value: v });
-    this.rt = [0, 1, 2].map(() => RT(W, H, o)); this.un = { uT: g(0), uS: g(V3()), uM: g(V3()), uSE: g(V3()), uME: g(V3()), uCv: g(0), uGS: g(0) }; this.mat = passMat(SKY, this.un);
+    this.rt = [0, 1, 2].map(() => RT(W, H, o)); this.un = { uT: g(0), uS: g(V3()), uM: g(V3()), uSE: g(V3()), uME: g(V3()), uCv: g(0), uGS: g(0), uDr: g(0) }; this.mat = passMat(SKY, this.un);
     this.small = RT(32, 16, { type: THREE.FloatType }); this.copy = passMat('uniform sampler2D tS; void main(){ oC=vec4(min(textureLod(tS,vUv,5.).rgb,vec3(60.)),1.); }', { tS: { value: null } });
     this.T = 0; this.order = [0, 1, 2]; this.strip = 0; this.fast = 0; this.m0 = 0; this.aim(0, 0); this.bakeAll(0); this.sh = [this.calcSH(0)]; this.aim(70, 10); this.bakeAll(1); this.sh.push(this.calcSH(1)); this.nextT = 140; this.aim(140, 20); this.bind(0);
   }
-  aim(T, ahead) { const u = this.un, s = this.env.at(this.env.goal + ahead * this.env.rate); u.uT.value = T; u.uS.value.copy(s.sun); u.uM.value.copy(s.moon); u.uSE.value.copy(s.sunE); u.uME.value.copy(s.moonE); u.uCv.value = this.env.want.cv; u.uGS.value = this.env.want.cover; }
+  aim(T, ahead) { const u = this.un, s = this.env.at(this.env.goal + ahead * this.env.rate); u.uT.value = T; u.uS.value.copy(s.sun); u.uM.value.copy(s.moon); u.uSE.value.copy(s.sunE); u.uME.value.copy(s.moonE); u.uCv.value = this.env.want.cv; u.uGS.value = this.env.want.cover; u.uDr.value = this.env.drama || 0; }
   strips(rt, a, b) { rt.scissorTest = true; rt.scissor.set(0, a, W, b - a); rt.viewport.set(0, 0, W, H); pass(this.r, this.mat, rt); }
   bakeAll(i) { const rt = this.rt[i]; rt.texture.generateMipmaps = false; for (let y = 0; y < H; y += 64) { if (y + 64 >= H) rt.texture.generateMipmaps = true; this.strips(rt, y, y + 64); this.r.getContext().flush(); } }
   // the hour or the weather was changed by hand: finish the current blend, then rush two fresh skies through
