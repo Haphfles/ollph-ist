@@ -1,7 +1,7 @@
 // The nursery: choose a species, change what you like about it, get an egg, help it open, and fly what comes out. It hatches a quarter of its size and is grown after five minutes of play.
 // The species, the settings and the growing body are those of the Dragon Creator (src/characters/dragon-*.js); this file puts them into the game.
 import * as THREE from 'three';
-import { V3, clamp, lerp, sstep, LITE } from '../engine/core.js'; import { K } from '../engine/fx.js'; import { ORG } from '../world/isle.js'; import { wearDragon } from '../characters/dragon-game.js'; import { GENES, BREEDS, BASE, clean, brief, roll } from '../characters/dragon-genes.js'; import { COATS, GROWN, STAGE } from '../characters/dragon-age.js'; import { Egg } from './egg.js'; import { land, heading } from './flyer.js'; import { CORE } from './rig.js';
+import { V3, clamp, lerp, sstep, LITE } from '../engine/core.js'; import { K } from '../engine/fx.js'; import { ORG } from '../world/isle.js'; import { wearDragon } from '../characters/dragon-game.js'; import { GENES, BREEDS, BASE, clean, brief, roll } from '../characters/dragon-genes.js'; import { COATS, GROWN, STAGE } from '../characters/dragon-age.js'; import { Egg } from './egg.js'; import { face } from './face.js'; import { land, heading } from './flyer.js'; import { CORE } from './rig.js';
 const $ = q => document.querySelector(q), KEY = 'ollpheist-dragon', wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, r) => 1 - Math.exp(-dt * r), GROW = +(new URLSearchParams(location.search).get('grow') || 300), rnd = a => a[Math.floor(Math.random() * a.length)];
 const NAMES = ['Fiadh', 'Bran', 'Fionn', 'Órla', 'Lorcán', 'Niamh', 'Rua', 'Scáth', 'Tine', 'Laoch', 'Cróga', 'Dorcha', 'Méabh', 'Oisín', 'Etain', 'Balor', 'Cailleach', 'Dagda'];
 // a flat roof over O'Connell Street, with the Spire standing behind
@@ -10,7 +10,7 @@ const read = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); retu
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export class Nursery {
   // g: what the game lends: fly, dr, bones, fire, fx, audio, voice(), say(text), go(place), play(), home(), cv
-  constructor(g) { this.g = g; this.mode = null; this.own = false; this.saved = read(); this.hint = ''; this.genes = { ...BASE }; this.breed = ''; this.old = true; this.o = { a: .75, p: .10, d: 17, wa: .75, wp: .10, wd: 17, y: 2, fov: 40 }; this.acc = this.keep = 0; this.panel(); this.label(); addEventListener('pagehide', () => this.save()); }
+  constructor(g) { this.g = g; this.mode = null; this.own = false; this.saved = read(); this.hint = ''; this.genes = { ...BASE }; this.breed = ''; this.old = true; this.o = { a: .75, p: .10, d: 17, wa: .75, wp: .10, wd: 17, y: 2, fov: 40 }; this.acc = this.keep = 0; this.panel(); this.label(); this.bar(); addEventListener('pagehide', () => this.save()); }
   get on() { return !!this.mode; }
   // the new body goes over the bones the game already moves; made only when somebody asks for it
   wear(genes, age) { const { fly, dr, bones } = this.g; if (!this.him) { fly.rig.bare(dr); this.him = wearDragon({ genes, age }, fly, dr, bones); } else this.him.wear({ genes, age }); this.age = age; this.fit(); }
@@ -20,7 +20,8 @@ export class Nursery {
   label() { const s = this.saved, b = $('#nest [data-n=swap]'); if (!b) return; b.hidden = !s; if (s) b.textContent = this.was ? 'Back to the great dragon' : `Back to ${s.name}, ${s.age >= GROWN ? 'fully grown' : STAGE(s.age).toLowerCase()}`; }
   carry() { this.wear(this.saved.genes, this.saved.age); this.own = true; this.label(); this.bar(); }
   great() { this.save(); if (this.him) this.wear({ ...BASE }, GROWN); this.own = false; this.label(); this.bar(); }
-  bar() { const b = $('#grow'); b.hidden = !this.own || this.age >= GROWN; if (!b.hidden) { $('#grow b').textContent = `${this.saved.name}, ${STAGE(this.age).toLowerCase()}`; $('#grow u').style.width = (this.age / GROWN * 100).toFixed(1) + '%'; } }
+  // the face on the button is as old as the dragon being flown
+  bar() { const k = Math.round((this.own ? this.age / GROWN : 1) * 40) / 40; if (k !== this.drawn) { this.drawn = k; $('#bar [data-p=egg] svg').innerHTML = face(k); } const b = $('#grow'); b.hidden = !this.own || this.age >= GROWN; if (!b.hidden) { $('#grow b').textContent = `${this.saved.name}, ${STAGE(this.age).toLowerCase()}`; $('#grow u').style.width = (this.age / GROWN * 100).toFixed(1) + '%'; } }
   async open() {
     if (this.mode) return; this.save(); if (this.own) this.saved.age = this.age; this.was = this.own; this.own = false; this.bar(); this.label(); this.mode = 'pick'; document.body.classList.add('blink', 'nest'); await new Promise(r => setTimeout(r, 260)); this.egg ||= new Egg(); this.old = true; if (!this.breed) this.pick(this.saved ? '' : 'Reef drake', this.saved?.genes); else this.wear(this.genes, GROWN); await this.g.go(NEST); Object.assign(this.o, { wa: .75, wp: .10, a: 1.2, p: .16 }); this.frame(true); $('#nest').hidden = false; this.sync(); document.body.classList.remove('blink');
   }

@@ -1,7 +1,7 @@
 // Infinite deterministic world: fields, dry-stone walls, hedges, boreen, ruins. Streams around the player.
 import { ROOF } from './roof.js';
 import * as THREE from 'three';
-import { U, AIR, LITE, NOISE, WORLD, HM, LIGHT, TAB, V3, hash, rng, clamp, lerp, sstep, makeMat, add, passMat, pass, RT, shadowed, scene } from '../engine/core.js';
+import { U, AIR, LITE, NOISE, WORLD, HM, LIGHT, TAB, V3, hash, rng, clamp, lerp, sstep, makeMat, add, passMat, pass, RT, shadowed, scene, INDOOR } from '../engine/core.js';
 import { TIMBER } from '../engine/materials.js';
 import { vn, isle, cover, bay, moher, MOBOX, STACK, ORG, SUNWALK } from './isle.js'; export { vn };
 import { town, STREET, STREETH } from './town.js'; import { MAP, mapF, setMap, deckAt, HUMP } from './map.js';
@@ -17,7 +17,7 @@ export const lowH = AIR ? (x, z) => isle(x, z)[0] : (x, z) => 26 * (vn(x / 270 +
 const wx = (x, z) => vn(x / 83 + 7.3, z / 83 + 7.3) * 18 - 9, wz = (x, z) => vn(x / 83 + 31.7, z / 83 + 31.7) * 18 - 9;
 export let feats = []; // {ax,az,bx,bz,r,v,type}
 export function world(x, z) {
-  if (AIR) return worldA(x, z);
+  if (INDOOR) return [0, 0, 1]; if (AIR) return worldA(x, z);
   const mp = mapF(x, z), mg = mp[1], ml = mp[2], rd = Math.min(roadG(x, z) + mp[3] * 200, mp[0]), off = sstep(1.9, 4.5, rd); let h = lowH(x, z) + off * (.55 * (vn(x / 9.1 + 3.3, z / 9.1 + 3.3) - .5) + .2 * (vn(x / 2.9 + 1.7, z / 2.9 + 1.7) - .5));
   h += .07 * (1 - sstep(0, 1.9, rd)); const dr = sstep(.34, .66, vn(x / 11 + 4.4, z / 11 + 4.4)); h -= (.06 + .24 * dr) * Math.exp(-(rd - 2.9) * (rd - 2.9) / .22);
   const n1 = vn(x / 3.7 + 2.2, z / 3.7 + 2.2); let mud = sstep(.6, .78, vn(x / 19 + 11.3, z / 19 + 11.3) * .72 + n1 * .28); mud = Math.max(mud, .9 * sstep(1.1, .2, Math.abs(rd - 2.3) + n1 * .6 + .75 * (1 - dr)));
@@ -38,7 +38,8 @@ function worldA(x, z) {
   h += .07 * (1 - sstep(0, 1.9, rd)); const dr = sstep(.34, .66, vn(gx / 11 + 4.4, gz / 11 + 4.4)); h -= (.06 + .24 * dr) * Math.exp(-(rd - 2.9) * (rd - 2.9) / .22); const n1 = vn(gx / 3.7 + 2.2, gz / 3.7 + 2.2); let mud = 0; mud = Math.max(mud, .9 * sstep(1.1, .2, Math.abs(rd - 2.3) + n1 * .6 + .75 * (1 - dr)));
   if (feats.length) [h, mud] = dents(x, z, h, mud, n1); const tar = sstep(1.75, 1.55, rd + (vn(gx * 1.7, gz * 1.7) - .5) * .35); return [h, mud * (1 - tar), tar];
 }
-export const H = (x, z) => { const h = world(x, z)[0]; if (!MAP.bridges.length) return h; const d = deckAt(x, z); return d === null ? h : Math.max(h, d); };
+export const FLOOR = { h: () => 0 }; // indoors: how high the floor is; the office fills this in
+export const H = INDOOR ? (x, z) => FLOOR.h(x, z) : (x, z) => { const h = world(x, z)[0]; if (!MAP.bridges.length) return h; const d = deckAt(x, z); return d === null ? h : Math.max(h, d); };
 // height of the river surface here, or null on dry land
 export const waterAt = AIR ? (x, z) => { const I = isle(x, z); return I[1] < 0 ? I[3] : null; } : (x, z) => { if (!MAP.rivers.length) return null; const m = mapF(x, z); return m[1] < .5 && H(x, z) < m[2] ? m[2] : null; };
 
@@ -345,14 +346,16 @@ export class World {
     const wind = `float gu=vn(q*.22-uWind*uTime*.55); vec2 wv=uWind*(.05+.32*gu*gu)+.05*vec2(sin(uTime*4.+iRnd.x*70.+q.x),cos(uTime*3.4+iRnd.y*60.)); off.xz+=wv*p.y*p.y*sc*WK; off.y-=dot(wv,wv)*p.y*sc*.4;`;
     const gsurf = `float t=vCol.x,k=vCol.y; vec2 p=vW.xz; float dry=smoothstep(.42,.72,vn(p/7.)*.55+vI.x*.3+k*.3+.15*vI.z+DRY); vec3 g=mix(vec3(.040,.068,.014),vec3(.098,.138,.032),k); vec3 d=mix(vec3(.17,.135,.07),vec3(.33,.28,.165),k); s.alb=mix(g,d,max(dry,smoothstep(.72,1.,t)*.55)); s.alb*=mix(.45,1.15,t); s.ao=mix(.3,1.,smoothstep(0.,.75,t)); s.rough=.5; s.spec=.6; s.trans=.95; s.N=normalize(mix(gn,vec3(0,1,0),.55));`;
     const gcode = (min, hv) => `sc=${hv}*(1.-smoothstep(.36,.78,hm.y+iRnd.w*.25))*(1.-smoothstep(.0,.2,hm.z)*step(.22,abs(fract(iRnd.w*7.)-.0))); sc*=.55+.9*vn(q/4.3+60.)*1.; sc*=(.7+.6*iRnd.z)*(1.-uSnow*(.35+.45*vn(q*.42+8.))); if(dist<.35) sc=0.; `;
+    /* Leprechaun War grows its own lawn, and keeps it swept */ const LAWN = globalThis.document?.documentElement?.dataset?.game === 'leprechauns'; if (!LAWN) {
     S(tuft(1, 8, 3, .27, .0065, .75), 40000, 25, gcode(0, '1.') + wind.replace('WK', '2.6'), gsurf.replace('DRY', '.0'), 1, 1, { two: true, ld: 4.5, lo: tuft(1, 7, 2, .27, .0085, .75), sh: tuft(1, 5, 1, .27, .014, .75) });
     S(tuft(2, 6, 2, .33, .016, .7), 62000, 92, gcode(0, '1.') + `sc*=smoothstep(8.,12.,dist);` + wind.replace('WK', '2.6'), gsurf.replace('DRY', '.0'), 0, 2, { two: true, ld: 17, lo: tuft(2, 5, 1, .33, .024, .7) });
     // rushes and dead stalks
-    S(tuft(3, 9, 4, .95, .008, .42), 6000, 64, `float rk=smoothstep(.35,.7,hm.w+.62*smoothstep(.55,.75,vn(q/5.1+90.))*(1.-smoothstep(.75,.95,hm.y))+.3*smoothstep(.72,.8,vn(q/1.7+20.)))*(1.-hm.z); sc=rk*(.55+.7*iRnd.w); if(dist<1.) sc=0.;` + wind.replace('WK', '.42'), gsurf.replace('DRY', '.34'), 1, 3, { two: true, ld: 9, lo: tuft(3, 8, 2, .95, .012, .42), sh: tuft(3, 7, 2, .95, .012, .42) });
+    S(tuft(3, 9, 4, .95, .008, .42), 6000, 64, `float rk=smoothstep(.35,.7,hm.w+.62*smoothstep(.55,.75,vn(q/5.1+90.))*(1.-smoothstep(.75,.95,hm.y))+.3*smoothstep(.72,.8,vn(q/1.7+20.)))*(1.-hm.z); sc=rk*(.55+.7*iRnd.w); if(dist<1.) sc=0.;` + wind.replace('WK', '.42'), gsurf.replace('DRY', '.34'), 1, 3, { two: true, ld: 9, lo: tuft(3, 8, 2, .95, .012, .42), sh: tuft(3, 7, 2, .95, .012, .42) }); }
     const soilS = `vec3 a,g; soil3(vL*.11+vI.x*9.,length(fwidth(vL))*.11,a,g,s.ao); s.alb=a*mix(.7,1.25,vI.y); s.rough=.97; s.spec=.5; s.ao*=mix(.6,1.,smoothstep(-.6,.5,gn.y)); s.N=toW(normalize(gLN-g+gLN*dot(g,gLN)),gn);`;
     const lay = `rq=normalize(vec4(sin(iRnd.z*50.),sin(iRnd.w*70.),cos(iRnd.z*91.),cos(iRnd.w*37.)));`;
     S(clod(7, .27), 9000, 15, lay + `sc=.022+.06*pow(iRnd.w,5.)+.10*pow(iRnd.w,40.); sc*=smoothstep(.5,.85,hm.y+.35*vn(q*1.9)); off.y=-sc*.16-.004; sc*=1.-.85*uSnow;`, soilS, 1, 4, { ld: 2.6, lo: walls(3, null), sh: walls(3, 0) }); S(clod(12, .25), 4200, 34, lay + `sc=.05+.11*pow(iRnd.w,7.); sc*=smoothstep(.55,.9,hm.y+.35*vn(q*.9))*smoothstep(3.,6.,dist); off.y=-sc*.16; sc*=1.-.85*uSnow;`, soilS, 1, 14, { ld: 7, lo: walls(4, null), sh: walls(4, 0) });
     S(rock(8, .5, .3, .4, .22, .7), 2600, 24, lay + `sc=.075*pow(iRnd.w,6.)+.012; sc*=step(.35,hm.y+.5*step(.9,iRnd.z)); off.y=-sc*.05; sc*=1.-.6*uSnow;`, `vec3 gr; rockS(vL*.10,vI.x,s,gLN,gr); s.alb*=mix(vec3(.50,.43,.36),vec3(.95,.87,.76),vI.y); s.N=toW(reliefN(gLN,gr*.6),gn);`, 1, 5, { ld: 3, lo: walls(2, null), sh: walls(2, 0) });
+    if (LAWN) return;
     S(stick(61), 600, 24, `sc=(.35+iRnd.w)*step(.2,hm.y+.2)*(1.-hm.z); off.y=.03;`, `bool tf=length(fwidth(vW))>.004; float P=tf?.5:fbm3(vL*85.+vI.x*9.); s.alb=mix(vec3(.022,.016,.010),vec3(.135,.108,.076),P)*mix(.75,1.2,vI.y); s.rough=.88; s.ao=.55+.6*P; if(!tf) s.N=normalize(gn+.45*(vec3(vn3(vL*190.),vn3(vL*190.+9.),vn3(vL*190.+21.))-.5));`, 1, 6, { ld: 6, lo: tree(61, { height: .7, trunk: .011, depth: 1, branch: 1.5, lie: true, gnarl: .5 }) });
     const lf = new Builder(), lh = new Builder(); { const q = rng(77), K = ['ash', 'haw', 'bramble', 'ash']; for (let i = 0; i < 4; i++) { const a = i * 1.7 + q(), d = V3(Math.cos(a), .04 + q() * .16, Math.sin(a)).normalize(), l = .040 + q() * .030; lh.blade(V3((q() - .5) * .16, .004, (q() - .5) * .16), d, V3(-Math.sin(a), (q() - .5) * .5, Math.cos(a)).normalize(), l, l * (K[i] === 'ash' ? .42 : .80), 0, [1, q(), 0, 0], K[i], .3 + q() * 1.1); } } lf.leaf(V3(-.03, 0, 0), V3(1, .1, 0).normalize(), V3(0, 0, 1), .06, .038, 0, [1, 0, 0, 0]); lf.leaf(V3(.09, .004, .05), V3(-.6, -.05, .8).normalize(), V3(.8, .1, .6).normalize(), .05, .034, 0, [1, .5, 0, 0]);
     S(lh.build(), 2600, 22, `sc=(.7+.7*iRnd.w)*smoothstep(.35,.6,vn(q/2.6+5.)); rq=normalize(vec4(.2*sin(iRnd.w*50.),sin(iRnd.z*3.14),.2*cos(iRnd.w*80.),cos(iRnd.z*3.14))); off.y=.035+.03*iRnd.w;`, `float k=fract(vI.x*7.+vCol.y); s.alb=mix(vec3(.060,.036,.020),mix(vec3(.17,.092,.038),vec3(.30,.20,.070),smoothstep(.6,1.,k)),k)*(.6+.6*vn3(vL*120.)); if(vUV.y>.5){ float aw=abs(vUV.x),tt=vUV.y-1.,v=abs(fract((tt-aw*.34)*7.)-.5)*2.; s.alb*=1.+.5*max(smoothstep(.10,.02,aw),.5*smoothstep(.8,.97,v)); s.alb=mix(s.alb,vec3(.045,.028,.018),smoothstep(.62,.74,vn3(vL*95.+k*9.))*.7); } s.rough=.55; s.trans=.4;`, 1, 7, { two: true, ld: 7, lo: lf.build(), sh: lf.build() });

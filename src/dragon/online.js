@@ -8,7 +8,7 @@ const recall = () => { try { return localStorage.getItem(KEY) || ''; } catch { r
 export class Online {
   // g: fly, D, bones, fire, r, cam, nest, say(text), go(place), start(), landed()
   constructor(g) {
-    this.g = g; this.P = new Map(); this.id = -1; this.ws = null; this.on = false; this.room = ''; this.friends = clean(new URLSearchParams(location.search).get('room')); this.t0 = performance.now(); this.sent = -9; this.vel = V3(); this.prev = V3(); this.can = !!SERVER && 'WebSocket' in window; this.key = ''; this.tries = 0; this.acc = 0; this.fight = new Battle(this); this.el = $('#p-net'); $('#bar [data-p=net]').hidden = !this.can; if (!this.can) return; this.panel();
+    this.g = g; this.P = new Map(); this.id = -1; this.ws = null; this.on = false; this.room = ''; this.friends = clean(new URLSearchParams(location.search).get('room')); this.t0 = performance.now(); this.sent = -9; this.vel = V3(); this.prev = V3(); this.can = !!SERVER && 'WebSocket' in window; this.key = ''; this.tries = 0; this.acc = 0; this.fight = new Battle(this); this.el = $('#p-net'); $('#top [data-p=net]').hidden = !this.can; if (!this.can) return; this.panel();
     document.addEventListener('visibilitychange', () => { clearTimeout(this.nap); if (document.hidden) { if (this.room) this.nap = setTimeout(() => { this.back = this.room; this.quit(); }, HIDDEN); } else if (this.back) { const r = this.back; this.back = ''; this.join(r, true); } }); addEventListener('pagehide', () => this.quit());
   }
   get now() { return (performance.now() - this.t0) / 1000; }

@@ -1,6 +1,6 @@
 // Particles, projected decals, brass, dirt clods, tracers.
 import * as THREE from 'three';
-import { U, AIR, NOISE, LIGHT, V3, clamp, makeMat, add } from './core.js';
+import { U, AIR, NOISE, LIGHT, V3, clamp, makeMat, add, INDOOR } from './core.js';
 import { GROUND } from '../world/ground.js';
 import { clod, Builder } from './geo.js'; import { H } from '../world/world.js';
 const MAX = 1400, DM = 220, R = () => Math.random() * 2 - 1;
@@ -26,7 +26,7 @@ export class FX {
         if(k==0){ float n=vn(q.xy*7.+vK.y*50.)*.6+vn(q.xy*19.)*.4; float hole=smoothstep(.20,.13,l+n*.05),chip=smoothstep(.62,.42,l+(n-.5)*.75); a=max(hole*.96,chip*.72); s.alb=mix(vec3(.36,.34,.31)*(.7+.5*n),vec3(.012),hole); s.N=normalize(gn+(T*q.x+B*q.y)*1.4*chip*(1.-hole)); }
         else if(k==1){ float n=fbm2(q.xy*4.+vK.y*50.); a=smoothstep(.8,.2,l+(n-.5)*.9)*.75; s.alb=vec3(.035,.026,.018)*(.6+n); s.N=normalize(gn+(T*q.x+B*q.y)*1.2*smoothstep(.5,.2,l)); }
         else if(k==4){ vec2 b=q.xy*vec2(1.,1.); float hx=b.x-.10*sin(b.y*2.2+.4),wd=mix(.30,.40,smoothstep(-.3,.45,b.y))*(1.-.35*smoothstep(-.1,-.35,b.y)*smoothstep(-.7,-.35,b.y)); float sd=max(abs(hx)-wd,abs(b.y)-.92+hx*hx*1.6); float n=fbm2(q.xy*5.+vK.y*50.); sd+=(n-.5)*.10; float in_=smoothstep(.02,-.05,sd),rim=smoothstep(.17,.03,sd)*(1.-in_); float lug=smoothstep(.25,.45,abs(fract(b.y*5.+abs(hx)*1.1)-.5))*smoothstep(.04,.09,abs(hx)); a=max(in_*.85,rim*.45)*(.7+.5*n); vec3 so=vec3(.040,.030,.021)*(.7+.6*n)*mix(1.,.6,sat(uWet*1.5-.5)); s.alb=mix(so,mix(vec3(.42,.45,.50),so,.35*lug+.25),sat(uSnow*1.6-.3)); s.alb*=mix(1.,.62,in_*lug); s.rough=mix(.8,.38,sat(uWet*1.4-.4)*in_); vec2 gd=normalize(vec2(hx,b.y*.4)+1e-4); s.N=normalize(gn-(T*gd.x+B*gd.y)*(in_*smoothstep(-.16,0.,sd)*1.1-rim*.9)+T*(lug-.5)*.35*in_); }
-        else if(k==5){ float n=fbm2(q.xy*3.+vK.y*50.); float e=smoothstep(.95,.30,l+(n-.5)*.9)*smoothstep(40.,22.,age)*smoothstep(0.,.2,age); if(e<.01) discard; s.rough=.10; vec3 bn=vec3(vn(q.xy*13.),0.,vn(q.xy*13.+7.))-.5; s.N=normalize(mix(gn,N,.5)+bn*.25); vec3 c=shade(s,w,N); oC=vec4(c*e*.6,e*.52); return; }
+        else if(k==5){ float n=fbm2(q.xy*3.+vK.y*50.); float e=smoothstep(.95,.30,l+(n-.5)*.9)*smoothstep(40.,22.,age)*smoothstep(0.,.2,age); if(e<.01) discard; s.rough=.24; vec3 bn=vec3(vq(q.xy*5.),0.,vq(q.xy*5.+7.))-.5; s.N=normalize(N+(bn-N*dot(bn,N))*.12); vec3 c=min(shade(s,w,N),vec3(2.5)); oC=vec4(c*e*${INDOOR ? '.22' : '.6'},e*.52); return; }
         else { float gw=k==3?1.-exp(-age*vK.w):1.; vec2 dr2=q.xy/max(l,1e-3); float n=fbm2(dr2*1.3+vK.y*30.+q.xy*1.5); float ry=pow(vn(dr2*6.5+vK.y*70.),6.)+.25*(vn(q.xy*11.+vK.y*9.)-.5); float R=k==3?gw*(.55+.45*fbm2(q.xy*2.6+vK.y*40.)):.16+.30*n+.36*ry; float e=smoothstep(R,R-.05-.02/gw,l); if(k==2){ vec2 c=q.xy*7.+vK.y*31.; vec2 i=floor(c); vec2 f=fract(c)-.5-(h22(i)-.5)*.6; float dr=h21(i+3.); e=max(e,smoothstep(.02,-.03,length(f)-.26*dr*dr)*step(.45,dr)*step(l,.96)); } a=e*.96; float th=smoothstep(R,R*.35,l); s.alb=mix(vec3(.016,.072,.006),vec3(.004,.024,.002),th); s.rough=mix(.16,.34,sat(age*.02)); s.spec=1.3; vec3 bn=vec3(vn(q.xy*9.),0.,vn(q.xy*9.+7.))-.5; s.N=normalize(mix(gn,N,.6)+bn*.16*(1.-th*.6)); if(a>.01){ vec3 c=shade(s,w,N)+s.alb*.02; oC=vec4(c*a,a); return; } }
         if(a<.01) discard; oC=vec4(shade(s,w,N)*a,a); }` });
     const me = new THREE.Mesh(g, m); me.frustumCulled = false; this.post.decals.add(me);

@@ -22,6 +22,8 @@ texH.wrapS = texH.wrapT = THREE.RepeatWrapping; texH.minFilter = texH.magFilter 
 
 // the dragon game sees the same land from the air: detail is spent by height, and the ground can burn
 export const AIR = globalThis.document?.documentElement?.dataset?.game === 'dragon', QS = new URLSearchParams(globalThis.location?.search || '');
+// Leprechaun War's second place is a room: flat floor, no land around it
+export const INDOOR = globalThis.document?.documentElement?.dataset?.game === 'leprechauns' && QS.get('place') === 'office';
 // a phone or tablet gets the same land with lighter shading
 export const LITE = AIR && !QS.has('full') && (QS.has('lite') || !!globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
 const u = v => ({ value: v });

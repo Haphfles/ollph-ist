@@ -1,4 +1,4 @@
-// Ways of filming the same world. L steps through them, ?look=storm starts with one, and otherwise every start brings a different one. A look sets how hard the light falls, how the lens behaves and how the print is graded.
+// Ways of filming the same world. L changes over, ?look=epic or ?look=paint starts with one, and otherwise every visit brings the other one. A look sets how hard the light falls, how the lens behaves and how the print is graded.
 import * as THREE from 'three';
 import { U, LITE, NOISE, passMat, pass, RT, V3, lerp, clamp, sstep } from '../engine/core.js';
 import { ORG } from '../world/isle.js';
@@ -6,9 +6,7 @@ import { ORG } from '../world/isle.js';
 // film: [saturation, contrast, vignette, grain]. lens: [halation, streaks, picture shape or 0, silver kept in the print]. lo, hi: tint of shadows and lights. base: how much of the everyday grade stays
 // old: a worn cinema lens and real film, 0 to 1 each: [how far straight lines bend, colour fringes, smears and dust on the glass, grain, specks and faded blacks]
 export const LOOKS = {
-  natural: { label: 'Natural', amb: .84, sun: [1.12, 1.09, 1.02], cloud: .08, floor: .17, haze: .85, ev: .16, fov: 0, film: [1.07, 1.03, .08, 0], lens: [.10, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 1 },
   epic: { label: 'Epic', amb: .50, sun: [1.42, 1.18, .92], cloud: .20, floor: .07, haze: 1.5, ev: .10, fov: 1, film: [1.10, 1.09, .34, .004], lens: [.52, 1.0, 2.2, .10], lo: [-.020, .006, .026], hi: [.034, .012, -.036], base: .7, old: [1, 1, 1, 1] },
-  storm: { label: 'Storm light', amb: .42, sun: [1.30, 1.27, 1.22], cloud: .56, floor: .035, haze: 2.1, ev: 0, fov: -4, film: [.86, 1.14, .34, .008], lens: [.14, .25, 2.0, .20], lo: [-.016, .004, .022], hi: [.004, .006, .002], base: .5 },
   paint: { label: 'Oil painting', amb: .62, sun: [1.34, 1.18, .96], cloud: .18, floor: .08, haze: 1.2, ev: .12, fov: -3, film: [1.06, 1.02, 0, 0], lens: [.35, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: .3, paint: true },
 };
 for (const k in LOOKS) LOOKS[k].old ||= [0, 0, 0, 0];
@@ -23,13 +21,11 @@ export class Looks {
   get L() { return LOOKS[this.k]; }
   // a different one from last time, whichever comes up
   other(k) { const A = KEYS.filter(q => q !== k); return A[Math.floor(Math.random() * A.length)]; }
-  // starting again: a new look, unless the player has chosen one
-  shuffle() { if (!this.fixed) this.set(this.other(this.k)); }
   set(k) { if (!LOOKS[k] || k === this.k) return; this.k = k; store.set(k); this.post.reset = 1; if (this.L.paint) this.oil?.fresh(); this.say(this.L.label); }
   next() { this.fixed = true; this.set(KEYS[(KEYS.indexOf(this.k) + 1) % KEYS.length]); }
   update(dt, eye, cv) { // before the picture is drawn: ease from one way of filming to the next, and keep the cloud map under him
     const t = 1 - Math.exp(-dt * 5), N = this.now, L = this.L; for (const k in N) if (Array.isArray(N[k])) N[k] = N[k].map((v, i) => lerp(v, L[k][i], t)); else N[k] = lerp(N[k], L[k], t);
-    /* the opening shot is lit like a poster: a harder, warmer sun, deeper shadows, a little less exposure */ const d = sstep(.035, .07, N.floor) /* storm light is dark enough already */, o = this.open = lerp(this.open, this.show, 1 - Math.exp(-dt * 1.2)); U.uSunCol.value.multiply(V3(...N.sun)).multiply(V3(1 + .45 * o, 1 + .22 * o, 1 - .05 * o)); U.uHaze.value *= N.haze; U.uShK.value = N.floor; const u = this.post.u; u.uFilm.value.fromArray(N.film); u.uLensK.value.fromArray(N.lens); if (!L.lens[2]) u.uLensK.value.z = 0; else u.uLensK.value.z = L.lens[2]; u.uOld.value.fromArray(N.old); u.uLo.value.fromArray(N.lo); u.uHi.value.fromArray(N.hi); u.uBase.value = N.base; u.uExpo.value = 2 ** (N.ev - .42 * o * d); u.uFilm.value.x += .10 * o; u.uFilm.value.y += .06 * o; u.uFilm.value.z += .14 * o;
+    /* the opening shot is lit like a poster: a harder, warmer sun, deeper shadows, a little less exposure */ const d = sstep(.035, .07, N.floor), o = this.open = lerp(this.open, this.show, 1 - Math.exp(-dt * 1.2)); U.uSunCol.value.multiply(V3(...N.sun)).multiply(V3(1 + .45 * o, 1 + .22 * o, 1 - .05 * o)); U.uHaze.value *= N.haze; U.uShK.value = N.floor; const u = this.post.u; u.uFilm.value.fromArray(N.film); u.uLensK.value.fromArray(N.lens); if (!L.lens[2]) u.uLensK.value.z = 0; else u.uLensK.value.z = L.lens[2]; u.uOld.value.fromArray(N.old); u.uLo.value.fromArray(N.lo); u.uHi.value.fromArray(N.hi); u.uBase.value = N.base; u.uExpo.value = 2 ** (N.ev - .42 * o * d); u.uFilm.value.x += .10 * o; u.uFilm.value.y += .06 * o; u.uFilm.value.z += .14 * o;
     const q = W / S, x = Math.round((eye.x + ORG.x) / q) * q - W / 2, z = Math.round((eye.z + ORG.z) / q) * q - W / 2; if (this.n++ % 6 === 0 || Math.hypot(x - this.c.x, z - this.c.y) > 600) { this.c.set(x, z); this.cu.uAt.value.set(x, z); this.cu.uTh.value = .655 - .35 * (Math.max(cv, -.05) * .8 + N.cloud); pass(this.r, this.cm, this.crt); } U.uCld.value.set(this.c.x - ORG.x, this.c.y - ORG.z, 1 / W);
   }
   sky() { for (const c of U.uSH.value) c.multiplyScalar(this.now.amb * (1 - .34 * this.open * sstep(.035, .07, this.now.floor))); } // after the sky has laid out its light for this frame
