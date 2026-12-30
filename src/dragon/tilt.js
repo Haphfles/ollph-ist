@@ -14,7 +14,7 @@ export class Tilt {
   // from now on, the way the phone is held at this moment is straight ahead
   level() { this.rest = null; this.tx = this.ty = this.sx = this.sy = 0; }
   // up: which way is up, seen from the phone. Like a steering wheel from side to side, and a joystick to and fro
-  hand(up, c, n, a) { const y = up.x * n + up.y * c, r = Math.asin(clamp(up.y * n - up.x * c, -1, 1)), p = Math.atan2(y, up.z); if (!this.rest || this.rest.a !== a) this.rest = { r, p, a }; const w = v => Math.atan2(Math.sin(v), Math.cos(v)), f = v => { const s = Math.min(1, Math.max(0, Math.abs(v) - .09) / .91); return Math.sign(v) * s; }; this.tx = f(w(r - this.rest.r) / .50); this.ty = f(w(this.rest.p - p) / .44); }
+  hand(up, c, n, a) { const y = up.x * n + up.y * c, r = Math.asin(clamp(up.y * n - up.x * c, -1, 1)), p = Math.atan2(y, up.z); if (!this.rest || this.rest.a !== a) this.rest = { r, p, a }; const w = v => Math.atan2(Math.sin(v), Math.cos(v)), f = v => { const s = Math.min(1, Math.max(0, Math.abs(v) - .09) / .91); return Math.sign(v) * s; }; const q = this.quick || 1; /* how much a little tip counts for */ this.tx = f(w(r - this.rest.r) / .50 * q); this.ty = f(w(this.rest.p - p) / .44 * q); }
   // on his feet, straight ahead is measured afresh from how the phone is held as he lands, and in the air again it is as it was before
   foot(on) { on = !!on; if (on === this.down) return; this.down = on; if (on) { this.air = this.rest; this.level(); } else if (this.air) { this.rest = this.air; this.air = null; } }
   steer(dt) { const e = 1 - Math.exp(-dt * 12); this.sx += (this.tx - this.sx) * e; this.sy += (this.ty - this.sy) * e; }
