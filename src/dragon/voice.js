@@ -3,7 +3,7 @@ const curve = k => { const c = new Float32Array(1025); for (let i = 0; i < 1025;
 const line = (p, T, L, dur) => { p.setValueAtTime(L[0][1], T); for (const [t, v] of L.slice(1)) p.linearRampToValueAtTime(v, T + t * dur); };
 export class Voice {
   constructor(x, N, dest = x.destination, room = null) {
-    this.x = x; this.N = N; this.last = -99; const c = x.createDynamicsCompressor(); c.threshold.value = -15; c.ratio.value = 5; c.attack.value = .006; c.release.value = .22; const g = this.out = x.createGain(); g.gain.value = .8; g.connect(c).connect(dest); if (room) { const w = x.createGain(); w.gain.value = .55; g.connect(w).connect(room); }
+    this.x = x; this.N = N; this.last = -99; const c = x.createDynamicsCompressor(); c.threshold.value = -15; c.ratio.value = 5; c.attack.value = .006; c.release.value = .22; const g = this.out = x.createGain(); g.gain.value = .7; g.connect(c).connect(dest); if (room) { const w = x.createGain(); w.gain.value = .55; g.connect(w).connect(room); }
   }
   // a throat: folds that slap together unevenly, driven hard, then shaped by the size of the mouth
   throat(T, dur, f0, rough, mouth, env, gain) {
