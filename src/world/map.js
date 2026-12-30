@@ -1,10 +1,10 @@
 // The drawn map: what the editor saves, turned into fields the ground shader and the collision code both read.
 import * as THREE from 'three';
-import { U, clamp, lerp, sstep, rng, hash } from '../engine/core.js';
+import { U, AIR, clamp, lerp, sstep, rng, hash } from '../engine/core.js';
 export const N = 1024, CELL = .5, HALF = N * CELL / 2, FAR = 24; // 512 m square, half-metre grid
 export const LINES = { road: { w: 3.5, curve: 1 }, river: { w: 5, curve: 1 }, wall: {}, hedge: {}, fence: {}, }, AREAS = { wood: 1, clear: 1 }, HOUSES = { stone: 2, thatch: 3, ruin: 0 };
 export const MAP = { on: false, items: [], base: 'keep', rivers: [], lines: [], houses: [], trees: [], enemies: [], bridges: [], horses: [], start: null, f: null };
-const data = new Float32Array(N * N * 4), tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; U.tMap = { value: tex }; U.uMapOn = { value: 0 };
+const M = AIR ? 2 : N /* nobody draws on the real map */, data = new Float32Array(M * M * 4), tex = new THREE.DataTexture(data, M, M, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; U.tMap = { value: tex }; U.uMapOn = { value: 0 };
 // same lookup as mapF in core.js: road distance, river distance (negative in the water), water level, cleared land
 const NONE = [FAR, FAR, 0, 0], out = [0, 0, 0, 0];
 export function mapF(x, z) { if (!MAP.on || Math.max(Math.abs(x), Math.abs(z)) > HALF - 1) return NONE; const u = (x + HALF) / CELL - .5, v = (z + HALF) / CELL - .5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = (j * N + i) * 4, b = a + N * 4; for (let k = 0; k < 4; k++) out[k] = (data[a + k] * (1 - f) + data[a + 4 + k] * f) * (1 - g) + (data[b + k] * (1 - f) + data[b + 4 + k] * f) * g; return out; }

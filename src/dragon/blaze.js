@@ -1,6 +1,6 @@
 // The breath as a real fluid: a 51 m box of burning gas on a 64^3 grid. Heat lifts it, it cools into black soot, and it rolls round whatever stands in the way.
 import * as THREE from 'three';
-import { U, NOISE, passMat, pass, RT } from '../engine/core.js'; import { FSAMP } from '../engine/fluid.js'; import { ORG } from '../world/isle.js'; import { land } from './flyer.js';
+import { U, NOISE, LITE, passMat, pass, RT } from '../engine/core.js'; import { FSAMP } from '../engine/fluid.js'; import { ORG } from '../world/isle.js'; import { land } from './flyer.js';
 export const CELL = .8; const N = 64, MAXS = 12, fl = Math.floor, R = () => Math.random() * 2 - 1;
 const HEAD = NOISE + FSAMP + /*glsl*/`
 uniform sampler2D tV,tD,tP,tDiv,tSol; uniform vec3 uFOrg,uShift; uniform float uDt; uniform vec2 uWind; uniform vec4 sP[${MAXS}],sV[${MAXS}],sC[${MAXS}]; uniform int sN;
@@ -11,7 +11,7 @@ bool solid(vec3 c){ return uFOrg.y+c.y*${CELL}<texelFetch(tSol,clamp(ivec2(c.xz)
 `;
 export class Blaze {
   constructor(r) {
-    this.r = r; this.cell = CELL; this.active = false; this.idle = 99; this.org = null; this.want = null; this.q = []; this.acc = 0; this.H = new Map(); this.sh = [0, 0, 0]; const mk = () => RT(512, 512, {}); this.v = [mk(), mk()]; this.d = [mk(), mk()]; this.p = [mk(), mk()]; this.div = mk(); const g = v => ({ value: v });
+    this.r = r; this.cell = CELL; this.active = false; this.idle = 99; this.org = null; this.want = null; this.q = []; this.acc = 0; this.H = new Map(); this.sh = [0, 0, 0]; const n = LITE ? 4 : 512 /* never fed on a phone */, mk = () => RT(n, n, {}); this.v = [mk(), mk()]; this.d = [mk(), mk()]; this.p = [mk(), mk()]; this.div = mk(); const g = v => ({ value: v });
     this.sol = new THREE.DataTexture(new Float32Array(N * N), N, N, THREE.RedFormat, THREE.FloatType); this.sol.needsUpdate = true; const u = this.u = { tV: g(null), tD: g(null), tP: g(null), tDiv: g(null), tSol: g(this.sol), uFOrg: g(new THREE.Vector3()), uShift: g(new THREE.Vector3()), uDt: g(.03), sN: g(0) }; u.uOrg = u.uFOrg; for (const k of ['sP', 'sV', 'sC']) u[k] = g(Array.from({ length: MAXS }, () => new THREE.Vector4())); const { uOrg, ...own } = u, m = s => passMat(HEAD + s, own);
     this.mV = m(`float cu(vec3 c){ return length(vec3(ft(tV,c+vec3(0,1,0)).z-ft(tV,c-vec3(0,1,0)).z-ft(tV,c+vec3(0,0,1)).y+ft(tV,c-vec3(0,0,1)).y,ft(tV,c+vec3(0,0,1)).x-ft(tV,c-vec3(0,0,1)).x-ft(tV,c+vec3(1,0,0)).z+ft(tV,c-vec3(1,0,0)).z,ft(tV,c+vec3(1,0,0)).y-ft(tV,c-vec3(1,0,0)).y-ft(tV,c+vec3(0,1,0)).x+ft(tV,c-vec3(0,1,0)).x)); }
       void main(){ vec3 c=cell(); if(solid(c)){ oC=vec4(0); return; } vec3 s=c+uShift,v=ft(tV,s).xyz; v=at(tV,s-v*uDt/${CELL}).xyz; vec4 d=at(tD,s); vec3 wd=vec3(uWind.x,0.,uWind.y)*.8;

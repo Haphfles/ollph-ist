@@ -268,6 +268,7 @@ export class World {
   constructor(renderer) {
     this.r = renderer; const t = {}; this.types = t; const IN = { INST: 1 };
     const stone = makeMat({ surf: withG(surfStone), decl: HMFRAG, defines: { INST: 1, BLOCK: 1 } }), build = makeMat({ surf: surfBuild, decl: BUILDDECL, defines: IN }); this.deck = makeMat({ surf: surfBuild, decl: BUILDDECL, defines: { ...IN, BRIDGE: 1 } });
+    if (!LITE) { /* a phone is always given the lighter fields of country.js, so it need not make any of this */
     for (let k = 0; k < 6; k++) { t['stone' + k] = [new Inst(walls(k, true), stone, 2), new Inst(walls(k, false), stone, 2), new Inst(walls(k, null), stone, 2), new Inst(walls(k, 0), stone, 0)]; for (const I of t['stone' + k]) I.rad *= 1.5; }
     const bare = treeMat('vec3(.10,.12,.025)', 'vec3(.24,.19,.05)', '.7', '1.'), hedgeM = treeMat('vec3(.045,.075,.016)', 'vec3(.12,.15,.035)', '.3', '.8'), gorseM = treeMat('vec3(.035,.06,.016)', 'vec3(.085,.12,.03)', '.12', '.8');
     const TR = (o, lo, seed, m, sl = 2) => [new Inst(tree(seed, { ...o, hi: true }), m, sl), new Inst(tree(seed, { ...o, ...lo }), m, sl), ...(o.depth > 3 ? [new Inst(tree(seed, { ...o, ...lo, branch: 3.9, ivy: o.ivy ? 160 : 0 }), m, 0)] : [])];
@@ -279,12 +280,13 @@ export class World {
     t.hedge = [new Inst(bush(5, { h: 1.75, w: 1, twigs: 90, leaves: 2100, ll: .062, lw: .056, hero: 'haw' }), hedgeM, 2), new Inst(bush(5, { h: 1.75, w: 1, twigs: 90, leaves: 2400, ll: .068, lw: .05 }), hedgeM, 2), new Inst(bush(5, { h: 1.75, w: 1, twigs: 34, leaves: 420, ll: .15, lw: .12 }), hedgeM, 2), new Inst(bush(5, { h: 1.75, w: 1, twigs: 9, leaves: 130, ll: .28, lw: .22 }), hedgeM, 0)];
     t.gorse = [new Inst(bush(9, { h: 1.5, w: 1, twigs: 70, leaves: 4200, ll: .045, lw: .008, flowers: .3, hero: 'spine' }), gorseM, 2), new Inst(bush(9, { h: 1.5, w: 1, twigs: 70, leaves: 1700, ll: .07, lw: .014, flowers: .4 }), gorseM, 2), new Inst(bush(9, { h: 1.5, w: 1, twigs: 25, leaves: 300, ll: .16, lw: .08, flowers: .4 }), gorseM, 2), new Inst(bush(9, { h: 1.5, w: 1, twigs: 8, leaves: 110, ll: .28, lw: .15, flowers: .4 }), gorseM, 0)];
     t.bramble = [new Inst(bush(13, { h: .8, w: 1.2, twigs: 55, leaves: 620, ll: .078, lw: .062, hero: 'bramble' }), hedgeM, 2), new Inst(bush(13, { h: .8, w: 1.2, twigs: 55, leaves: 650, ll: .075, lw: .055 }), hedgeM, 2), new Inst(bush(13, { h: .8, w: 1.2, twigs: 20, leaves: 160, ll: .16, lw: .13 }), hedgeM, 2), new Inst(bush(13, { h: .8, w: 1.2, twigs: 6, leaves: 60, ll: .26, lw: .2 }), hedgeM, 0)];
-    for (const s of [0, 1]) { t['cot' + s] = [new Inst(cottage(s + 2), build, 2), new Inst(cottage(s + 2, .19), build, 2)]; }
-    for (const s of [0, 1]) t['cot' + (s + 2)] = [new Inst(home(s), build, 2), new Inst(home(s, .17), build, 2)];
+    /* the real map has its own houses */ if (!AIR) for (const s of [0, 1]) { t['cot' + s] = [new Inst(cottage(s + 2), build, 2), new Inst(cottage(s + 2, .19), build, 2)]; }
+    if (!AIR) for (const s of [0, 1]) t['cot' + (s + 2)] = [new Inst(home(s), build, 2), new Inst(home(s, .17), build, 2)];
     t.pole = [new Inst(pole(), build, 2)]; t.gate = [new Inst(gate(), build, 2)]; t.post = [new Inst(post(), makeMat({ surf: surfBuild, decl: BUILDDECL, defines: IN }), 2)];
     t.bale = [new Inst(bale(4), makeMat({ surf: `s.alb=vec3(.012); s.rough=.24+.2*vn3(vL*5.); vec3 e=vec3(vn3(vL*vec3(4.,14.,14.)),vn3(vL*vec3(4.,14.,14.)+7.),vn3(vL*14.+3.))-.5; s.N=normalize(gn+e*.45); s.ao=mix(.4,1.,smoothstep(-.6,.1,vL.y)); s.alb=mix(s.alb,vec3(.1,.08,.05),.6*smoothstep(-.1,-.6,vL.y));`, defines: IN }), 2)];
     // near trees and bushes cast the shadow of their lighter shape
-    for (const k of ['hedge', 'gorse', 'bramble', 'ash', 'ivy', 'haw', 'snag', 'branch', 'cot0', 'cot1', 'cot2', 'cot3']) t[k][0].castAs(t[k][1]);
+    for (const k of ['hedge', 'gorse', 'bramble', 'ash', 'ivy', 'haw', 'snag', 'branch', 'cot0', 'cot1', 'cot2', 'cot3']) t[k]?.[0].castAs(t[k][1]);
+    }
     this.wireMat = makeMat({ surf: `s.alb=vec3(.03);s.rough=.6;`, defines: { THIN: 1 } });
     this.hmRT = RT(LITE ? 4 : 512, LITE ? 4 : 512, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); U.uHM.value = this.hmRT.texture;
     this.hmMat = passMat(NOISE + WORLD + STREETH + 'uniform vec2 uHMC; void main(){ vec2 p=(floor(gl_FragCoord.xy)-256.)*.25+uHMC; oC=world(p);' + (AIR ? ' isle(p); if(gI.y<0.||paved(p)||gBay<20.&&(gI.y<34.||gBay>-2.)) oC.z=2.;' : '') + ' }'); this.hmC = [1e9, 1e9]; this.cell = null;

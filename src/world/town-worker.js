@@ -28,6 +28,22 @@ class Buf { // growing vertex store
   faces() { const I = new Uint32Array(this.i), f = this.f, b = this.b; for (let i = 0; i < I.length; i += 3) { const p = I[i] * 9, q = I[i + 1] * 9, r = I[i + 2] * 9, ax = f[q] - f[p], ay = f[q + 1] - f[p + 1], az = f[q + 2] - f[p + 2], cx = f[r] - f[p], cy = f[r + 1] - f[p + 1], cz = f[r + 2] - f[p + 2], n = I[i] * 8; if ((ay * cz - az * cy) * (b[n] - 128) + (az * cx - ax * cz) * (b[n + 1] - 128) + (ax * cy - ay * cx) * (b[n + 2] - 128) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } return I; }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
 }
+// A square is drawn block by block, so that only what is in sight, or throws a shadow into it, costs anything. This puts the triangles in that order, and in every block the pieces too small to be seen from afar last.
+// each block: [first index, how many of the larger pieces, how many of the small ones, middle x y z, radius]
+function blocks(I, P) {
+  const n = I.length / 3, G = n > 60000 ? 6 : n > 12000 ? 2 : 1, S = T / G, c = new Uint32Array(G * G * 2 + 1), k = new Uint8Array(n); for (let t = 0; t < n; t++) {
+    const a = I[t * 3] * 9, b = I[t * 3 + 1] * 9, d = I[t * 3 + 2] * 9, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], small = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < .16 ? 1 : 0;
+    k[t] = (clamp(fl((P[a + 2] + P[b + 2] + P[d + 2]) / 3 / S), 0, G - 1) * G + clamp(fl((P[a] + P[b] + P[d]) / 3 / S), 0, G - 1)) * 2 + small; c[k[t] + 1]++; }
+  for (let i = 1; i < c.length; i++) c[i] += c[i - 1]; const at = c.slice(), J = I.slice(), O = []; for (let t = 0; t < n; t++) { const o = at[k[t]]++ * 3; I[o] = J[t * 3]; I[o + 1] = J[t * 3 + 1]; I[o + 2] = J[t * 3 + 2]; }
+  for (let b = 0; b < G * G; b++) { const s = c[b * 2] * 3, m = c[b * 2 + 1] * 3, e = c[b * 2 + 2] * 3; if (e === s) continue; const l = [1e9, 1e9, 1e9], h = [-1e9, -1e9, -1e9]; for (let i = s; i < e; i++) for (let a = 0; a < 3; a++) { const v = P[I[i] * 9 + a]; if (v < l[a]) l[a] = v; if (v > h[a]) h[a] = v; } O.push(s, m - s, e - m, (l[0] + h[0]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, Math.hypot(h[0] - l[0], h[1] - l[1], h[2] - l[2]) / 2); }
+  return new Float32Array(O);
+}
+// the plain houses likewise: [first house, how many, middle x y z, radius]
+function rows(A) {
+  const n = A.length / 12, G = n > 400 ? 2 : 1, S = T / G, L = Array.from({ length: G * G }, () => []), J = A.slice(), O = []; for (let i = 0; i < n; i++) L[clamp(fl(A[i * 12 + 2] / S), 0, G - 1) * G + clamp(fl(A[i * 12] / S), 0, G - 1)].push(i);
+  let o = 0; for (const q of L) { if (!q.length) continue; const s = o, l = [1e9, 1e9, 1e9], h = [-1e9, -1e9, -1e9]; for (const i of q) { const r = i * 12, w = Math.hypot(J[r + 4], J[r + 5]) / 2 + 1.5; A.set(J.subarray(r, r + 12), o++ * 12); [[J[r] - w, J[r + 1] - 3, J[r + 2] - w], [J[r] + w, J[r + 1] + J[r + 6] + Math.abs(J[r + 7]) + 3, J[r + 2] + w]].forEach(p => p.forEach((v, a) => { l[a] = Math.min(l[a], v); h[a] = Math.max(h[a], v); })); } O.push(s, q.length, (l[0] + h[0]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, Math.hypot(h[0] - l[0], h[1] - l[1], h[2] - l[2]) / 2); }
+  return new Float32Array(O);
+}
 async function tile(tx, tz, near, crop) {
   const X = tx * T, Z = tz * T; const wild = X > -99968 && X < -94000 && Z > 43900 && Z < 49900; /* the Cliffs of Moher */ Object.assign(SV.I, crop); const ci = fl(tx / 8), cj = fl(tz / 8), C = await cell(ci, cj), q = C ? (tz - cj * 8) * 8 + tx - ci * 8 : 0, S = k => C ? [C.at[k][q], C.at[k][q + 1]] : [0, 0];
   const E = new Float32Array(NP * NP).fill(99), D = new Float32Array(NP * NP).fill(99), over = [], foot = [], ways = [], K = new Uint8Array(NP * NP), A = new Float32Array(NP * NP).fill(16), id = new Uint16Array(NP * NP), px = v => clamp(fl(v / 2), 0, NP - 1);
@@ -109,7 +125,8 @@ async function tile(tx, tz, near, crop) {
   // ---- the plan of the ground, two metres to the dot, and the same seen from far away, eight metres to the dot
   const far = new Uint8Array(RP * RP * 4), plan = new Uint8Array(NP * NP * 4); for (let o = 0; o < NP * NP; o++) { plan[o * 4] = clamp(128 + E[o] * 16, 0, 255); plan[o * 4 + 1] = clamp(128 + D[o] * 15.9, 0, 255); plan[o * 4 + 2] = K[o]; plan[o * 4 + 3] = clamp(A[o] * 16, 0, 255); }
   const GR = [0, 0, 1, .95, .7, .9, 0, .12, .5, 0], HD = [0, 0, 0, 0, .15, 0, 1, .85, .28, 1]; for (let j = 0; j < RP; j++) for (let i = 0; i < RP; i++) { let r = 0, b = 0, g = 0, h = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) { const o = (j * 4 + v) * NP + i * 4 + u, k = K[o] & 15, s = K[o] >> 4; if (id[o] && id[o] < 60000) b++; else if (s && s !== 5 && s !== 4) { const c = clamp(.5 - E[o] / 2); r += c; g += (1 - c) * GR[k]; h += (1 - c) * (s === 8 && E[o] < 3 ? 1 : HD[k]); } else { g += GR[k]; h += HD[k]; } } const o = (j * RP + i) * 4; far[o] = r * 15.9; far[o + 1] = b * 15.9; far[o + 2] = g * 15.9; far[o + 3] = h * 15.9; }
-  return { tx, tz, near, rv, far, plan: near ? plan : null, id: near ? id : null, info, crowns: near ? crowns : null, hs: new Float32Array(hs), bx: new Float32Array(bx), fu: near ? new Float32Array(fu) : null, tr: near ? new Float32Array(tr) : null, lit, big: new Float32Array(big), tl: new Float32Array(tl), mf: M.f.slice(0, M.n * 9), mb: M.b.slice(0, M.n * 8), mi: M.faces(), n: B.length };
+  const hA = new Float32Array(hs), hb = near ? rows(hA) : null, mi = M.faces(), mk = near ? blocks(mi, M.f) : null;
+  return { tx, tz, near, rv, far, hb, mk, plan: near ? plan : null, id: near ? id : null, info, crowns: near ? crowns : null, hs: hA, bx: new Float32Array(bx), fu: near ? new Float32Array(fu) : null, tr: near ? new Float32Array(tr) : null, lit, big: new Float32Array(big), tl: new Float32Array(tl), mf: M.f.slice(0, M.n * 9), mb: M.b.slice(0, M.n * 8), mi, n: B.length };
   // a box that is no longer built must not hold him up either
   function lift(b) { const o = hero.find(o => o.mk.bx === b.mk.bx && o.mk.bz === b.mk.bz) || hero.find(o => within([b.x, b.z], o.R)); if (o) for (let i = 0; i < id.length; i++) if (id[i] === b.i) id[i] = o.i; }
   function within([x, z], R) { let r = false; for (let i = 0, k = R.length - 1; i < R.length; k = i++) { const a = R[k], b = R[i]; if (a[1] > z !== b[1] > z && x < a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])) r = !r; } return r; }
