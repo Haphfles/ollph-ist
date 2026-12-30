@@ -21,7 +21,7 @@ export class Nursery {
   carry() { this.wear(this.saved.genes, this.saved.age); this.own = true; this.label(); this.bar(); }
   great() { this.save(); if (this.him) this.wear({ ...BASE }, GROWN); this.own = false; this.label(); this.bar(); }
   // the face on the button is as old as the dragon being flown
-  bar() { const k = Math.round((this.own ? this.age / GROWN : 1) * 40) / 40; if (k !== this.drawn) { this.drawn = k; $('#bar [data-p=egg] svg').innerHTML = face(k); } const b = $('#grow'); b.hidden = !this.own || this.age >= GROWN; if (!b.hidden) { $('#grow b').textContent = `${this.saved.name}, ${STAGE(this.age).toLowerCase()}`; $('#grow u').style.width = (this.age / GROWN * 100).toFixed(1) + '%'; } }
+  bar() { const k = Math.round((this.own ? this.age / GROWN : 1) * 40) / 40; if (k !== this.drawn) { this.drawn = k; for (const e of document.querySelectorAll('[data-p=egg] svg')) e.innerHTML = face(k); } const b = $('#grow'); b.hidden = !this.own || this.age >= GROWN; if (!b.hidden) { $('#grow b').textContent = `${this.saved.name}, ${STAGE(this.age).toLowerCase()}`; $('#grow u').style.width = (this.age / GROWN * 100).toFixed(1) + '%'; } }
   async open() {
     if (this.mode) return; this.save(); if (this.own) this.saved.age = this.age; this.was = this.own; this.own = false; this.bar(); this.label(); this.mode = 'pick'; document.body.classList.add('blink', 'nest'); await new Promise(r => setTimeout(r, 260)); this.egg ||= new Egg(); this.old = true; if (!this.breed) this.pick(this.saved ? '' : 'Reef drake', this.saved?.genes); else this.wear(this.genes, GROWN); await this.g.go(NEST); Object.assign(this.o, { wa: .75, wp: .10, a: 1.2, p: .16 }); this.frame(true); $('#nest').hidden = false; this.sync(); document.body.classList.remove('blink');
   }
