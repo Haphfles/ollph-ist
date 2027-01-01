@@ -5,7 +5,7 @@ compatibility_date = "2026-06-01"
 
 # The game's own address goes here, for example "https://name.github.io". Several are separated by commas; empty lets any page in.
 [vars]
-SITES = "https://haphfles.github.io"
+SITES = "https://haphfles.github.io,https://beforeidie.live,https://www.beforeidie.live"
 
 [[durable_objects.bindings]]
 name = "ROOM"
